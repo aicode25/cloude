@@ -148,6 +148,9 @@ private fun AppRoot(viewModel: BuilderViewModel) {
                             viewModel.startBuild()
                         }
                     },
+                    onCancel = viewModel::cancelBuild,
+                    onPauseDownload = viewModel::pauseDownload,
+                    onResumeDownload = viewModel::resumeDownload,
                     onInstall = { installApk(context, state.build.resultApk?.localPath) },
                     onShare = { shareApk(context, state.build.resultApk?.localPath) },
                     onOpenLocation = {

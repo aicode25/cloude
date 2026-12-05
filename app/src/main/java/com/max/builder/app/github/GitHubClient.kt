@@ -1,7 +1,10 @@
 package com.max.builder.app.github
 
 import com.max.builder.app.model.RepoItem
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -274,39 +277,98 @@ class GitHubClient(private val token: String) {
     suspend fun getJobLog(owner: String, repo: String, jobId: Long): String =
         call({ builder("$api/repos/$owner/$repo/actions/jobs/$jobId/logs").get().build() }) { r -> r.body?.string().orEmpty() }
 
-    /** Streams an artifact zip to [dest] with progress (done, total) and up to 4 attempts. */
-    suspend fun downloadArtifactToFile(archiveDownloadUrl: String, dest: java.io.File, onProgress: (Long, Long) -> Unit) {
+    /** Asks GitHub to stop a running workflow (best effort; a finished run answers 409). */
+    suspend fun cancelRun(owner: String, repo: String, runId: Long) {
+        try {
+            call({ builder("$api/repos/$owner/$repo/actions/runs/$runId/cancel").post("".toRequestBody(jsonMedia)).build() }) { }
+        } catch (e: GitHubApiException) {
+            if (e.code != 409) throw e
+        }
+    }
+
+    /**
+     * Streams an artifact zip to [dest]. The download can be paused through [pause] (the
+     * connection is closed and the partial file is kept) and continues from where it stopped
+     * with an HTTP Range request. A dropped connection also continues instead of restarting.
+     */
+    suspend fun downloadArtifactToFile(
+        archiveDownloadUrl: String,
+        dest: java.io.File,
+        pause: kotlinx.coroutines.flow.StateFlow<Boolean>,
+        onPaused: (Boolean) -> Unit,
+        onProgress: (Long, Long) -> Unit
+    ) {
         var attempt = 0
         while (true) {
+            if (pause.value) {
+                onPaused(true)
+                pause.first { !it }
+                onPaused(false)
+            }
+            val existing = if (dest.exists()) dest.length() else 0L
             try {
-                withContext(Dispatchers.IO) {
-                    http.newCall(builder(archiveDownloadUrl).get().build()).execute().use { resp ->
-                        if (!resp.isSuccessful) {
-                            throw GitHubApiException(resp.code, friendlyMessage(resp.code, resp.body?.string().orEmpty()))
-                        }
-                        val body = resp.body ?: throw IOException("Empty download response")
-                        val total = body.contentLength()
-                        body.byteStream().use { input ->
-                            dest.outputStream().use { out ->
-                                val buffer = ByteArray(64 * 1024)
-                                var done = 0L
-                                while (true) {
-                                    val n = input.read(buffer)
-                                    if (n < 0) break
-                                    out.write(buffer, 0, n)
-                                    done += n
-                                    onProgress(done, total)
-                                }
-                            }
-                        }
-                    }
+                val finished = withContext(Dispatchers.IO) {
+                    transferChunk(archiveDownloadUrl, dest, existing, pause, onProgress)
                 }
-                return
+                if (finished) return
             } catch (e: IOException) {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                if (dest.exists() && dest.length() > existing) attempt = 0
                 attempt++
                 if (attempt >= 4) throw GitHubApiException(0, "Download failed after 4 attempts: ${e.message}")
                 delay(2_000L * attempt)
             }
+        }
+    }
+
+    /** One connection. Returns true when the whole file arrived, false when it stopped because of a pause. */
+    private fun CoroutineScope.transferChunk(
+        url: String,
+        dest: java.io.File,
+        existing: Long,
+        pause: kotlinx.coroutines.flow.StateFlow<Boolean>,
+        onProgress: (Long, Long) -> Unit
+    ): Boolean {
+        val request = builder(url).get().apply { if (existing > 0) addHeader("Range", "bytes=$existing-") }.build()
+        val call = http.newCall(request)
+        val watcher = this.coroutineContext[kotlinx.coroutines.Job]?.invokeOnCompletion { call.cancel() }
+        try {
+            return call.execute().use { resp ->
+                if (resp.code == 416) {
+                    // The partial file is not usable (already complete or stale): start over.
+                    dest.delete()
+                    throw IOException("Restarting download")
+                }
+                if (!resp.isSuccessful) {
+                    throw GitHubApiException(resp.code, friendlyMessage(resp.code, resp.body?.string().orEmpty()))
+                }
+                val body = resp.body ?: throw IOException("Empty download response")
+                val append = resp.code == 206 && existing > 0
+                val start = if (append) existing else 0L
+                val length = body.contentLength()
+                val total = if (length >= 0) start + length else -1L
+                var done = start
+                var paused = false
+                java.io.FileOutputStream(dest, append).use { out ->
+                    body.byteStream().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            ensureActive()
+                            if (pause.value) { paused = true; break }
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            out.write(buffer, 0, n)
+                            done += n
+                            onProgress(done, total)
+                        }
+                    }
+                }
+                if (paused) return@use false
+                if (total >= 0 && done < total) throw IOException("Connection closed early")
+                true
+            }
+        } finally {
+            watcher?.dispose()
         }
     }
 }

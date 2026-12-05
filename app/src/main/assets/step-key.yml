@@ -1,0 +1,6 @@
+      - name: Restoring signing key
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.android"
+          echo "__KEY_B64__" | base64 -d > "$HOME/.android/debug.keystore"
+

@@ -2,9 +2,8 @@
         shell: bash
         run: |
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          KS="$HOME/.android/debug.keystore"
           for f in $(find . -path '*build/outputs/apk/*' -name '*unsigned*.apk' 2>/dev/null); do
-            [ -f /tmp/max.jks ] || keytool -genkeypair -keystore /tmp/max.jks -storepass maxbuild123 -keypass maxbuild123 -alias max -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Max builder" > /dev/null 2>&1
             d=$(dirname "$f"); n=$(basename "$f"); out="$d/${n/unsigned/signed}"
-            "$BT/zipalign" -f -p 4 "$f" "$out.aligned" && "$BT/apksigner" sign --ks /tmp/max.jks --ks-pass pass:maxbuild123 --key-pass pass:maxbuild123 --out "$out" "$out.aligned" && rm -f "$out.aligned" "$f" || echo "Signing skipped for $f"
+            "$BT/zipalign" -f -p 4 "$f" "$out.aligned" && "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out "$out" "$out.aligned" && rm -f "$out.aligned" "$f" || echo "Signing skipped for $f"
           done
-

@@ -20,7 +20,7 @@ data class RepoItem(
 )
 
 enum class BuildPhase {
-    IDLE, UPLOADING, STARTING, QUEUED, RUNNING, DOWNLOADING, SUCCESS, FAILED
+    IDLE, UPLOADING, STARTING, QUEUED, RUNNING, DOWNLOADING, PAUSED, SUCCESS, FAILED, CANCELLED
 }
 
 data class BuildState(
@@ -35,11 +35,13 @@ data class BuildState(
     val owner: String? = null,
     val repo: String? = null,
     val branch: String? = null,
-    val projectName: String? = null
+    val projectName: String? = null,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L
 ) {
     val isBusy: Boolean
         get() = phase == BuildPhase.UPLOADING || phase == BuildPhase.STARTING || phase == BuildPhase.QUEUED ||
-            phase == BuildPhase.RUNNING || phase == BuildPhase.DOWNLOADING
+            phase == BuildPhase.RUNNING || phase == BuildPhase.DOWNLOADING || phase == BuildPhase.PAUSED
 }
 
 data class ApkResult(

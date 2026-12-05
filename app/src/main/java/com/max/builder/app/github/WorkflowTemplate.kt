@@ -52,7 +52,13 @@ object WorkflowTemplate {
                 .replace("__TAG_PREFIX__", tagPrefixFor(projectName))
                 .replace("__PROJECT__", safeTitle(projectName))
         } else ""
+        // The same signing key on every build, so a new build installs as an update over the old one.
+        val keyB64 = android.util.Base64.encodeToString(
+            context.assets.open("max-signing.keystore").use { it.readBytes() }, android.util.Base64.NO_WRAP
+        )
+        val keyStep = asset(context, "step-key.yml").replace("__KEY_B64__", keyB64)
         return template
+            .replace("      __KEY_STEP__\n", keyStep)
             .replace("      __GRADLE_STEP__\n", gradleStep)
             .replace("      __SIGN_STEP__\n", signStep)
             .replace("\n      __RELEASE_STEP__\n", if (releaseStep.isEmpty()) "\n" else "\n$releaseStep")

@@ -40,8 +40,11 @@ Launcher icon: adaptive, round-friendly, with a themed (monochrome) variant for 
 
 ## Notes
 
-- Release APKs are signed with a throwaway key generated on the build server, so a newer
-  release may not install *over* an older one (uninstall first). For updates you can keep,
-  add your own `signingConfig` to the project being built.
+- Every build (Debug and Release) is signed with the same fixed key that ships inside Max builder,
+  so a new build installs as an **update** over the old one without uninstalling. A build made
+  before this change used a random key, so it has to be uninstalled once; after that updates work.
+  The key is the standard "debug" kind: for apps you publish, add your own `signingConfig`.
+- While a build runs you can **Cancel** it (the GitHub run is stopped too). While the APK downloads,
+  **Pause** stops the download and **Resume** continues from the same byte.
 - The workflow is pushed with every build; the run is found by the commit SHA
   (`workflow_dispatch` is only a fallback).

@@ -130,6 +130,8 @@ class BuilderViewModel(application: Application) : AndroidViewModel(application)
     private fun resumeIfInterrupted() {
         val last = BuildTracker.state.value
         if (!last.isBusy || BuildService.running) return
+        // A paused download stays paused until the user taps Resume.
+        if (last.phase == BuildPhase.PAUSED) return
         if (last.runId != null && last.owner != null) {
             runCatching { BuildService.start(getApplication(), resume = true) }
         } else {
@@ -360,6 +362,21 @@ class BuilderViewModel(application: Application) : AndroidViewModel(application)
         }
         BuildService.start(getApplication())
         notify("Build started \u2014 it keeps running in the background")
+    }
+
+    fun cancelBuild() {
+        BuildService.cancel(getApplication())
+        notify("Build cancelled")
+    }
+
+    fun pauseDownload() = BuildService.pauseDownload(getApplication())
+
+    fun resumeDownload() {
+        if (!_uiState.value.isOnline) {
+            notify("No internet connection \u2014 connect to resume the download", error = true)
+            return
+        }
+        BuildService.resumeDownload(getApplication())
     }
 
     fun message(text: String, error: Boolean = false) = notify(text, error)

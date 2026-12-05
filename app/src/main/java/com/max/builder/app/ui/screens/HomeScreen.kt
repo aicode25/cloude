@@ -34,6 +34,9 @@ fun HomeScreen(
     state: UiState,
     onImportZip: () -> Unit,
     onBuild: () -> Unit,
+    onCancel: () -> Unit,
+    onPauseDownload: () -> Unit,
+    onResumeDownload: () -> Unit,
     onInstall: () -> Unit,
     onShare: () -> Unit,
     onOpenLocation: () -> Unit,
@@ -86,7 +89,14 @@ fun HomeScreen(
             )
         }
 
-        item { BuildStatusCard(build = state.build, hasProject = state.project != null, onBuild = onBuild) }
+        item { BuildStatusCard(
+                build = state.build,
+                hasProject = state.project != null,
+                onBuild = onBuild,
+                onCancel = onCancel,
+                onPauseDownload = onPauseDownload,
+                onResumeDownload = onResumeDownload
+            ) }
 
         if (state.build.phase == BuildPhase.SUCCESS && state.build.resultApk != null) {
             item {
@@ -224,7 +234,14 @@ private fun elapsedText(startedAt: Long, active: Boolean): String {
 }
 
 @Composable
-private fun BuildStatusCard(build: BuildState, hasProject: Boolean, onBuild: () -> Unit) {
+private fun BuildStatusCard(
+    build: BuildState,
+    hasProject: Boolean,
+    onBuild: () -> Unit,
+    onCancel: () -> Unit,
+    onPauseDownload: () -> Unit,
+    onResumeDownload: () -> Unit
+) {
     val phase = build.phase
     val busy = build.isBusy
     SectionCard {
@@ -232,6 +249,9 @@ private fun BuildStatusCard(build: BuildState, hasProject: Boolean, onBuild: () 
             BuildPhase.IDLE -> Triple(TextSecondary, "Ready", "")
             BuildPhase.SUCCESS -> Triple(SuccessGreen, "APK Ready", "Build completed")
             BuildPhase.FAILED -> Triple(ErrorRed, "Build Failed", "Check the build log below")
+            BuildPhase.CANCELLED -> Triple(TextSecondary, "Build cancelled", "The build was stopped")
+            BuildPhase.PAUSED -> Triple(Color(0xFFFFB74D), "Download paused", "Tap Resume to continue the download")
+            BuildPhase.DOWNLOADING -> Triple(AccentPurple, "Downloading APK", "Running on GitHub Actions")
             else -> Triple(AccentPurple, "Building\u2026", "Running on GitHub Actions")
         }
 
@@ -268,7 +288,27 @@ private fun BuildStatusCard(build: BuildState, hasProject: Boolean, onBuild: () 
                 fontSize = 14.sp
             )
             Spacer(Modifier.height(4.dp))
+            if ((phase == BuildPhase.DOWNLOADING || phase == BuildPhase.PAUSED) && build.totalBytes > 0) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "${FileUtils.formatSize(build.downloadedBytes)} of ${FileUtils.formatSize(build.totalBytes)}",
+                    color = TextSecondary,
+                    fontSize = 13.sp
+                )
+            }
+            Spacer(Modifier.height(4.dp))
             Text("You can leave the app \u2014 the build keeps running.", color = TextSecondary, fontSize = 12.sp)
+            Spacer(Modifier.height(16.dp))
+            when (phase) {
+                // While the APK downloads, Pause takes the place of Cancel; once paused there are Resume and Cancel.
+                BuildPhase.DOWNLOADING -> SecondaryButton("Pause Download", modifier = Modifier.fillMaxWidth(), onClick = onPauseDownload)
+                BuildPhase.PAUSED -> {
+                    PrimaryButton("Resume Download", onClick = onResumeDownload)
+                    Spacer(Modifier.height(10.dp))
+                    SecondaryButton("Cancel Build", modifier = Modifier.fillMaxWidth(), onClick = onCancel)
+                }
+                else -> SecondaryButton("Cancel Build", modifier = Modifier.fillMaxWidth(), onClick = onCancel)
+            }
         } else {
             PrimaryButton(
                 text = if (phase == BuildPhase.IDLE) "Build APK" else "Build again",

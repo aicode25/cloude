@@ -22,6 +22,9 @@ object BuildTracker {
     private val _state = MutableStateFlow(BuildState())
     val state: StateFlow<BuildState> = _state.asStateFlow()
 
+    /** True while the user has paused the APK download; read by the download loop. */
+    val pauseSignal = MutableStateFlow(false)
+
     private var file: File? = null
     private var lastPersist = 0L
 

@@ -35,6 +35,9 @@ class BuildOrchestrator(
         releaseBuild: Boolean,
         copyToPublicDocuments: Boolean,
         resumeRunId: Long?,
+        pauseSignal: kotlinx.coroutines.flow.StateFlow<Boolean>,
+        onPhase: (com.max.builder.app.model.BuildPhase) -> Unit,
+        onDownloadBytes: (done: Long, total: Long) -> Unit,
         onLog: (String) -> Unit,
         onProgress: (Int) -> Unit,
         onRunStarted: (branch: String, runId: Long, runNumber: Long) -> Unit
@@ -133,6 +136,7 @@ class BuildOrchestrator(
 
         // ---- APK ----
         onLog("\u25b8 Downloading APK")
+        onPhase(com.max.builder.app.model.BuildPhase.DOWNLOADING)
         var artifacts: JSONArray = client.listArtifacts(owner, repo, runId)
         repeat(5) {
             if (artifacts.length() == 0) { delay(2_000); artifacts = client.listArtifacts(owner, repo, runId) }
@@ -146,8 +150,16 @@ class BuildOrchestrator(
 
         val tmpZip = File(context.cacheDir, "artifact_$runId.zip")
         try {
+            onPhase(com.max.builder.app.model.BuildPhase.DOWNLOADING)
             var lastLoggedPct = -1
-            client.downloadArtifactToFile(artifact.getString("archive_download_url"), tmpZip) { done, total ->
+            client.downloadArtifactToFile(
+                artifact.getString("archive_download_url"), tmpZip, pauseSignal,
+                onPaused = { paused ->
+                    onPhase(if (paused) com.max.builder.app.model.BuildPhase.PAUSED else com.max.builder.app.model.BuildPhase.DOWNLOADING)
+                    onLog(if (paused) "  download paused" else "  download resumed")
+                }
+            ) { done, total ->
+                onDownloadBytes(done, total)
                 if (total > 0) {
                     val pct = (done * 100 / total).toInt()
                     onProgress(88 + pct / 10)
