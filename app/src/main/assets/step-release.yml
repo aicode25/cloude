@@ -1,0 +1,29 @@
+      - name: Publishing GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.run_number }}
+        run: |
+          TAG="__TAG_PREFIX__-v$RUN"
+          mkdir -p /tmp/rel
+          for f in apk-out/*.apk; do cp "$f" "/tmp/rel/__TAG_PREFIX__-v$RUN-$(basename "$f")"; done
+          FIRST=$(ls /tmp/rel/*.apk | head -n 1)
+          SIZE=$(du -h "$FIRST" | cut -f1)
+          SUM=$(sha256sum "$FIRST" | cut -d' ' -f1)
+          {
+            echo "## __PROJECT__"
+            echo
+            echo "Release APK built with **Max builder** on GitHub Actions."
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Build | #$RUN |"
+            echo "| Commit | \`${GITHUB_SHA::7}\` |"
+            echo "| Size | $SIZE |"
+            echo "| SHA-256 | \`$SUM\` |"
+            echo
+            echo "Download the **.apk** file below and install it on your Android phone."
+          } > /tmp/release-notes.md
+          gh release view "$TAG" > /dev/null 2>&1 && gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" /tmp/rel/*.apk --title "__PROJECT__ v$RUN" --notes-file /tmp/release-notes.md --target "$GITHUB_SHA"

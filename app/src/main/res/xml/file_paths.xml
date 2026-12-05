@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path name="apk_builder_files" path="Documents/Max builder/" />
+    <external-files-path name="apk_builder_external" path="Documents/Max builder/" />
+    <external-path name="apk_builder_public" path="Documents/Max builder/" />
+    <cache-path name="apk_builder_cache" path="." />
+</paths>

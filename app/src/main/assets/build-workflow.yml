@@ -16,13 +16,9 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "__JDK__"
 
-      - name: Setting up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.7"
-
+      __GRADLE_STEP__
       - name: Installing SDK platforms
         shell: bash
         run: |
@@ -40,13 +36,14 @@ jobs:
             echo "No Gradle wrapper jar found, using the runner's Gradle"; G=gradle
           fi
           echo "Using $G"
-          $G :app:assembleDebug --stacktrace --no-daemon
+          $G __TASK__ --stacktrace --no-daemon
 
+      __SIGN_STEP__
       - name: Packaging APK
         shell: bash
         run: |
           mkdir -p apk-out
-          find "app" -path '*build/outputs/apk/*' -name '*.apk' -exec cp {} apk-out/ \; 2>/dev/null || true
+          find "__MODULE_DIR__" -path '*build/outputs/apk/*' -name '*.apk' -exec cp {} apk-out/ \; 2>/dev/null || true
           if [ -z "$(ls -A apk-out)" ]; then
             find . -path '*build/outputs/apk/*' -name '*.apk' -not -path './apk-out/*' -exec cp {} apk-out/ \;
           fi
@@ -60,3 +57,4 @@ jobs:
           path: apk-out/*.apk
           if-no-files-found: error
 
+      __RELEASE_STEP__

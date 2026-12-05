@@ -1,52 +1,47 @@
-<div align="center">
+# Max builder
 
-# 📱 AiChat
+An Android app (Kotlin + Jetpack Compose) that turns any Gradle-based Android
+project into an installable APK using **GitHub Actions** — straight from your phone.
+Import a project ZIP, tap **Build APK**, and the app uploads it to your GitHub
+repository, runs Gradle there, downloads the APK and lets you install or share it.
 
-**Built with Max builder** — turn any Android project into an installable APK, right from your phone.
+Package: `com.max.builder.app` · App name: **Max builder**
 
-![Android](https://img.shields.io/badge/Android-Kotlin-3DDC84?style=for-the-badge&logo=android&logoColor=white) ![Gradle](https://img.shields.io/badge/Gradle-8.7-02303A?style=for-the-badge&logo=gradle&logoColor=white) ![JDK](https://img.shields.io/badge/JDK-17-EA580C?style=for-the-badge&logo=openjdk&logoColor=white)
+## Features
 
-![Build](https://img.shields.io/badge/Build-Debug-2563EB?style=for-the-badge)
-
-### [⚙️ Open the latest build](https://github.com/aicode25/cloude/actions)
-
-</div>
-
----
-
-## ⬇️ Download
-
-This is a **Debug** build. Open the **[Actions](https://github.com/aicode25/cloude/actions)** tab, pick the latest run and download the **apk** artifact. Switch to **Release** in Max builder to get every build published in the **Releases** section automatically.
-
-## 📦 Project
-
-| | |
-|---|---|
-| Project | AiChat |
-| Language | Kotlin |
-| Module | `:app` |
-| Gradle | 8.7 |
-| Android Gradle Plugin | 8.5.2 |
-| JDK | 17 |
-| Build type | Debug |
-| Gradle task | `:app:assembleDebug` |
-| Files | 10 |
-| Last build | 2026-12-01 18:40 UTC |
-
-## ✨ About Max builder
-
-- Builds **any Gradle-based Android project** (Kotlin or Java, single or multi-module)
-- Import a project as a ZIP — no PC and no Android Studio needed
-- Runs on **GitHub Actions** in your own repository (private or public)
-- **Release** builds are signed and published to the repository's **Releases** section
-- Live progress with elapsed time, and it keeps building even when the app is closed
-- Detects the application module, AGP, Gradle and JDK automatically
-- Shows the exact error in the build log, with a one-tap copy button
+- Import a project as a ZIP (Kotlin or Java, single or multi-module)
+- Builds in the background (foreground service) — keep working or close the app
+- **Private or public** repository (choose in Settings → Build repository)
+- **Debug** or **Release** build type
+  - **Release**: the APK is signed automatically and **published in the repository's
+    Releases section** on GitHub (tag `<project>-v<run number>`)
+- A generated, formatted **README** (badges, download link, project table) is pushed to the repository
+- Notification shows only the current step and a timer — no download icon / progress bar
+- Instant start: the logo splash shows the moment you tap the app (no black screen), saved data loads in the background, and the APK is small (no huge icon library)
+  builds need internet and the app tells you when you're offline
+- Exact build errors in the log, with a one-tap copy button
 - Build history with Install and Share
 
-## 🔧 How it works
+## Setup
 
-1. **Import** the project ZIP in Max builder.
-2. Max builder **uploads** the project files and this README to this repository.
-3. The workflow in `.github/workflows/max-apk-build.yml` **runs Gradle** on GitHub's servers.
-4. The finished APK is **downloaded to your phone**.
+1. Create a **classic Personal Access Token** with the `repo` and `workflow` scopes
+   (GitHub → Settings → Developer settings → Tokens). Release builds use the
+   workflow's own token, so no extra scope is needed.
+2. In the app: **Settings → GitHub**, paste the token, **Save & verify**.
+3. **Settings → Build repository**: type a name, pick **Private** or **Public**, tap **Use / Create**
+   (visibility applies when the repository is created; an existing repo keeps its own).
+4. **Home → Import Project ZIP**, then **Build APK**.
+
+## Building this app itself
+
+Open the folder in Android Studio, or push it to GitHub and run the **APK Build**
+workflow (`.github/workflows/build-debug-apk.yml`) from the Actions tab.
+Launcher icon: adaptive, round-friendly, with a themed (monochrome) variant for Android 13+.
+
+## Notes
+
+- Release APKs are signed with a throwaway key generated on the build server, so a newer
+  release may not install *over* an older one (uninstall first). For updates you can keep,
+  add your own `signingConfig` to the project being built.
+- The workflow is pushed with every build; the run is found by the commit SHA
+  (`workflow_dispatch` is only a fallback).
